@@ -1,0 +1,43 @@
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test-web.mjs
+      - uses: actions/checkout@v4
+        with:
+          repository: Eric-Schecter/nova-editor
+          ref: 80dd630f02dcc065b1bddf88e79631f463e3d0e6
+          path: editor
+          persist-credentials: false
+      - run: |
+          mkdir -p web/nova-editor
+          git -C editor archive HEAD | tar -x -C web/nova-editor
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - uses: actions/deploy-pages@v4
+        id: deploy

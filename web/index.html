@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova · Tree Studio</title>
+<link rel="stylesheet" href="./style.css">
+<main>
+  <canvas aria-label="Tree preview. Left-drag to orbit, right-drag to pan, and scroll to zoom at the pointer."></canvas>
+  <header><strong>Nova</strong> <span>Tree Studio</span></header>
+  <div id="status" role="status">Starting WebGPU…</div>
+  <div id="job" hidden>
+    <img alt="" width="44" height="44">
+    <div role="status" aria-atomic="true"><strong></strong><small></small></div>
+    <b id="completion"></b>
+    <progress max="100" value="0" aria-label="Tree loading"></progress>
+    <span id="elapsed"></span>
+    <button id="retry" hidden>Retry</button>
+    <button id="cancel">Cancel</button>
+  </div>
+  <aside>
+    <div class="row"><label for="species">Species</label></div>
+    <button id="species" aria-haspopup="dialog" disabled><img alt="" src="./thumbs/oak.jpg"><span>Oak</span></button>
+    <dialog aria-labelledby="gallery-title">
+      <div class="row"><h2 id="gallery-title">Species</h2><button id="close" aria-label="Close">×</button></div>
+      <div id="gallery"></div>
+    </dialog>
+    <form id="seeds">
+      <label for="seed">Seed</label>
+      <div class="actions">
+        <input id="seed" type="number" min="0" max="999999" step="1" value="38" required>
+        <button type="submit">Apply</button>
+        <button type="button" id="random">Random</button>
+      </div>
+    </form>
+    <fieldset disabled>
+      <div class="row"><label for="wind">Wind</label><output id="strength">Moderate</output></div>
+      <input id="wind" type="range" min="0" max="8" value="4">
+      <div class="row"><label for="age">Growth</label><output id="percent">100%</output></div>
+      <input id="age" type="range" min="0" max="14" step="0.01" value="14">
+      <div class="row speed">
+        <label for="speed">Growth speed</label>
+        <select id="speed">
+          <option value="0.5">0.5× · 28 s</option>
+          <option value="0.75">0.75× · 18.7 s</option>
+          <option value="1" selected>1× · 14 s</option>
+          <option value="1.5">1.5× · 9.3 s</option>
+          <option value="2">2× · 7 s</option>
+          <option value="3">3× · 4.7 s</option>
+          <option value="4">4× · 3.5 s</option>
+        </select>
+      </div>
+      <div class="actions"><button id="play">Pause</button><button id="grow">Replay growth</button></div>
+      <button id="reset">Reset view</button>
+      <label for="mode">Export mode</label>
+      <select id="mode">
+        <option value="static">Static</option>
+        <option value="wind">Wind Loop</option>
+        <option value="growth">Growth + Wind</option>
+      </select>
+      <button id="export">Export GLB</button>
+      <button id="edit">在线编辑</button>
+    </fieldset>
+    <footer><span id="fps">— FPS</span></footer>
+  </aside>
+</main>
+<script type="module" src="./app.js"></script>
+</html>
