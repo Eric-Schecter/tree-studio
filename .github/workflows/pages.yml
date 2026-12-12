@@ -33,9 +33,11 @@ jobs:
           ref: 80dd630f02dcc065b1bddf88e79631f463e3d0e6
           path: editor
           persist-credentials: false
-      - run: |
+      - name: Bundle Nova Editor with local asset paths
+        run: |
           mkdir -p web/nova-editor
           git -C editor archive HEAD | tar -x -C web/nova-editor
+          node tools/prepare-editor.mjs web/nova-editor
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
