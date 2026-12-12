@@ -2,3 +2,5 @@
 node_modules/
 web/nova-editor/
 *.log
+
+/artifacts/

@@ -3,7 +3,7 @@ struct Skin {
   position: vec4f, normal: vec4f, joints: vec4u, weights: vec4f
 }
 struct Scene {
-  eye: vec4f, right: vec4f, up: vec4f, forward: vec4f, sun: vec4f, soil: vec4f
+  eye: vec4f, right: vec4f, up: vec4f, forward: vec4f, sun: vec4f, soil: vec4f, leafUV: vec4f, petalUV: vec4f
 }
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var<storage,read> skin: array<Skin>;
@@ -12,7 +12,10 @@ struct Scene {
 @group(0) @binding(4) var tree: texture_2d<f32>;
 @group(0) @binding(5) var linearSampler: sampler;
 
+@group(0) @binding(6) var<storage,read> bindVertices: array<vec4f>;
+@group(0) @binding(7) var foliage: texture_2d<f32>;
 struct Projected {
+  @location(1) maskUV: vec2f,
   @builtin(position) position: vec4f,
   @location(0) height: f32
 }
@@ -37,9 +40,17 @@ fn mapCoord(p: vec2f) -> vec2f {
   }
   let h = world.y - scene.eye.w;
   let uv = mapCoord(world.xz - scene.sun.xz * h);
-  return Projected(vec4f(uv.x*2-1,1-uv.y*2,0,1),h);
+  var maskUV = vec2f(-1.);
+  let tag = bindVertices[id*5u+3u].x;
+  if(tag < -0.5){
+    let tile = select(scene.leafUV, scene.petalUV, tag < -2.5);
+    maskUV = bindVertices[id*5u+2u].xy*tile.xy+tile.zw;
+  }
+  return Projected(maskUV,vec4f(uv.x*2-1,1-uv.y*2,0,1),h);
 }
+override alphaCutoff: f32;
 @fragment fn heightMap(v: Projected) -> @location(0) f32 {
+  if(v.maskUV.x >= 0. && textureSampleLevel(foliage,linearSampler,v.maskUV,0.).a < alphaCutoff){discard;}
   return max(v.height,0);
 }
 

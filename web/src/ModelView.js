@@ -65,6 +65,7 @@ export async function createModelView(device, context, url, shaderURL, suppliedD
     const response = await fetch(forwardShader)
     if (!response.ok) throw Error('Missing model shader package: ' + shaderURL)
     const shader = await response.json()
+    if (data.forwardFragment) shader.frag = data.forwardFragment(shader.frag)
     const makeBuffer = (bytes, usage, label) => {
       const buffer = device.createBuffer({
         label,
@@ -919,7 +920,7 @@ export async function createModelView(device, context, url, shaderURL, suppliedD
       },
       get triangles() { return data.vertices.length / modelTriangleFloats },
       // Tree Studio uses the same skin and joint buffers for its shadow pass.
-      treeBuffers() { return [skin,joints] },
+      treeBuffers() { return [skin,joints,vertices,textures[0]] },
       replaceTree(next) {
         if (disposed || !data.tree || data.surface !== next.surface) throw Error('Incompatible tree surface')
         function update(old,bytes,upload=true) {

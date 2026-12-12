@@ -21,6 +21,16 @@ export const PROFILES={
     "tallow": [.45,.28,.37,0,.96,"oval",[[.55,.115,.034],[.16,.31,.06]]],
     "pine": [.49,.34,.27,0,1.13,"needle",[[.023,.11,.057],[.062,.195,.083]]],
 }
-export const FLOWERS={"cherry":[[.93,.51,.65],.095,5],"magnolia":[[.99,.78,.79],.18,7],
-         "myrtle":[[.68,.082,.39],.075,6],"flame":[[.86,.075,.022],.105,5],
-         "silk":[[.87,.36,.47],.055,8]}
+// Keep flower dimensions and surface properties together for preview and export.
+function flower(name,color,size,count,width,flutterSize,options={}){
+  return {texture:'petal-'+name,color,size,count,width,flutterSize,
+    roughness:.64,normalScale:.65,transmission:1,...options}
+}
+export const FLOWERS={
+  cherry:flower('cherry',[1,.89,.94],.095,5,.56,.0048),
+  magnolia:flower('magnolia',[1,.99,.96],.18,7,.30,.0056,
+    {roughness:.48,normalScale:.52,transmission:.73}),
+  myrtle:flower('ruffle',[.91,.18,.51],.075,6,.55,.0043),
+  flame:flower('flame',[1,.136,.038],.105,5,.60,.0054),
+  silk:flower('silk',[1,.52,.66],.055,8,.47,.0058),
+}

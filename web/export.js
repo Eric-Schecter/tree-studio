@@ -7,6 +7,7 @@ function makeGLB(doc,length,chunks) {
     {type:'model/gltf-binary'})
 }
 
+import {flutter,leafDeltas,cutouts,alphaCutoff} from './foliage.js'
 import {pose,windPeriod} from './pose.js'
 
 // Skin in tree space, before the studio's camera normalization. The exported
@@ -14,6 +15,8 @@ import {pose,windPeriod} from './pose.js'
 export async function exportPose({tree},snapshot) {
   const {rows,joints,indices,bark,colors}=tree
   const animated=snapshot.mode!=='static',loop=snapshot.mode==='wind'
+  const deltas=leafDeltas(tree)
+  const initial=flutter(snapshot.time,snapshot.windLevel)
   const primitives=[],chunks=[]
   const doc={
     asset:{version:'2.0',generator:'Nova procedural tree'},scene:0,scenes:[{nodes:[0]}],
@@ -24,6 +27,18 @@ export async function exportPose({tree},snapshot) {
         ...(i===0?{baseColorTexture:{index:0}}:{})},
       ...(i===0?{normalTexture:{index:1,scale:1.18}}:{})
     }))
+  }
+  doc.samplers=[{wrapS:33071,wrapT:33071}]
+  const maps=['bark/'+bark,'bark/'+bark+'-normal']
+  for(const {slots,surface} of cutouts(tree)){
+    const index=maps.length
+    maps.push('leaves/'+surface.texture,'leaves/'+surface.texture+'-normal')
+    doc.textures.push({source:index,sampler:0},{source:index+1,sampler:0})
+    for(const slot of slots){
+      const m=doc.materials[slot]
+      Object.assign(m,{alphaMode:'MASK',alphaCutoff,normalTexture:{index:index+1,scale:surface.normalScale}})
+      Object.assign(m.pbrMetallicRoughness,{baseColorTexture:{index},roughnessFactor:surface.roughness})
+    }
   }
   let length=0
   function append(bytes) {
@@ -38,9 +53,9 @@ export async function exportPose({tree},snapshot) {
     const count=bytes.length/({SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[type])
     return doc.accessors.push({bufferView:append(bytes),componentType,type,count,...bounds})-1
   }
-  const images=await Promise.all(['','-normal'].map(async suffix=>{
-    const response=await fetch('./bark/'+bark+suffix+'.png')
-    if(!response.ok)throw Error('Bark texture unavailable')
+  const images=await Promise.all(maps.map(async name=>{
+    const response=await fetch('./'+name+'.png')
+    if(!response.ok)throw Error('Tree texture unavailable')
     return new Uint8Array(await response.arrayBuffer())
   }))
   doc.images=images.map(bytes=>({mimeType:'image/png',bufferView:append(bytes)}))
@@ -57,6 +72,10 @@ export async function exportPose({tree},snapshot) {
       const rotate=a=>matrices[b+k]*rows[a]+matrices[b+k+4]*rows[a+1]+matrices[b+k+8]*rows[a+2]
       position[i*3+k]=animated?rows[j+k]:rotate(j)+matrices[b+k+12]
       normal[i*3+k]=animated?rows[j+3+k]:rotate(j+3)
+      if(!animated){
+        for(let f=0;f<2;f++)for(let c=0;c<3;c++)
+          position[i*3+k]+=matrices[b+k+4*c]*deltas[f][i*3+c]*initial[f]
+      }
       min[k]=Math.min(min[k],position[i*3+k]);max[k]=Math.max(max[k],position[i*3+k])
     }
     const len=Math.hypot(normal[i*3],normal[i*3+1],normal[i*3+2])||1
@@ -77,6 +96,23 @@ export async function exportPose({tree},snapshot) {
     const duration=times.at(-1)
     const input=field(times,'SCALAR',{min:[0],max:[duration]})
     const clip={name:loop?'Wind Loop':'Growth + Wind',samplers:[],channels:[]}
+    const targets=deltas.map(values=>{
+      const min=[0,0,0],max=[0,0,0]
+      for(let i=0;i<values.length;i++){
+        min[i%3]=Math.min(min[i%3],values[i])
+        max[i%3]=Math.max(max[i%3],values[i])
+      }
+      return {POSITION:field(values,'VEC3',{min,max})}
+    })
+    for(const primitive of primitives)primitive.targets=targets
+    const keys=new Float32Array(frames*2)
+    for(let f=0;f<frames;f++){
+      const clock=loop?snapshot.time+(f===frames-1?0:times[f]):times[f]
+      keys.set(flutter(clock,snapshot.windLevel),2*f)
+    }
+    doc.meshes[0].weights=Array.from(keys.subarray(0,2))
+    clip.samplers.push({input,output:field(keys,'SCALAR')})
+    clip.channels.push({sampler:0,target:{node:0,path:'weights'}})
     const inverse=new Float32Array(joints.length*16)
     const tracks=joints.map(({base},i)=>{
       const k=i*16

@@ -1,3 +1,4 @@
+import {flutter,foliageFragment,leafSlots,petalSlot,alphaCutoff} from './foliage.js'
 import {pose} from './pose.js'
 import {createModelView} from './src/ModelView.js'
 import {sceneUniforms} from './src/ModelData.js'
@@ -69,7 +70,7 @@ export async function createStudio(canvas, invalidate, onError) {
   const [caster, studio, environment] = await Promise.all([
     device.createRenderPipelineAsync({
       layout:'auto',vertex:{module,entryPoint:'projectTree'},
-      fragment:{module,entryPoint:'heightMap',targets:[{format:'r16float',blend:{color:maxHeight,alpha:maxHeight}}]},
+      fragment:{module,entryPoint:'heightMap',constants:{alphaCutoff},targets:[{format:'r16float',blend:{color:maxHeight,alpha:maxHeight}}]},
     }),
     device.createRenderPipelineAsync({
       layout:'auto',vertex:{module,entryPoint:'screen'},
@@ -82,7 +83,7 @@ export async function createStudio(canvas, invalidate, onError) {
   })
   const heights = texture(1536,1536,'r16float')
   const sampler = device.createSampler({minFilter:'linear',magFilter:'linear'})
-  const uniform = device.createBuffer({size:96,usage:GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST})
+  const uniform = device.createBuffer({size:128,usage:GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST})
   function group(pipeline,bindings) {
     const entries = bindings.map(([binding,resource]) => ({binding,resource}))
     return device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries})
@@ -152,7 +153,8 @@ export async function createStudio(canvas, invalidate, onError) {
       signal.throwIfAborted()
       if(cached)data.surface=model.data.surface
       Object.assign(data,data.surface)
-      data.jointMatrices=new Float32Array(data.tree.joints.length*16)
+      data.forwardFragment=foliageFragment
+      data.jointMatrices=new Float32Array((data.tree.joints.length+1)*16)
       progress?.(2)
       if (data.skinInputs.byteLength > device.limits.maxStorageBufferBindingSize)
         throw Error('This seed exceeds GPU memory limits. Try a different seed.')
@@ -172,20 +174,21 @@ export async function createStudio(canvas, invalidate, onError) {
         loadedSpecies = species
       }
       ground = nextGround
-      const [skin,palette]=model.treeBuffers()
-      shadowGroup = group(caster,[[0,{buffer:uniform}],[1,{buffer:skin}],[2,{buffer:palette}]])
+      const [skin,palette,vertices,atlas]=model.treeBuffers()
+      shadowGroup = group(caster,[[0,{buffer:uniform}],[1,{buffer:skin}],[2,{buffer:palette}],[5,sampler],[6,{buffer:vertices}],[7,atlas.createView()]])
     },
     exportPose(snapshot) { return exportPose(model.data,snapshot) },
     setAnimationState(growthTime,time,wind) {
       const {tree,jointMatrices}=model.data
       pose(tree.joints,growthTime,time,wind,jointMatrices)
       const scale=2/Math.max(...tree.max.map((x,k)=>x-tree.min[k]))
-      for(let i=0;i<jointMatrices.length;i+=16){
+      for(let i=0;i<tree.joints.length*16;i+=16){
         for(let k=0;k<3;k++){
           jointMatrices[i+12+k]-=(tree.max[k]+tree.min[k])*.5
           for(let j=0;j<16;j+=4)jointMatrices[i+j+k]*=scale
         }
       }
+      jointMatrices.set(flutter(time,wind),tree.joints.length*16)
     },
     async drawFrame() {
       const {width,height} = canvas
@@ -205,7 +208,10 @@ export async function createStudio(canvas, invalidate, onError) {
       orbit.position = orbit.position.map((v,k) => v+right[k]*panX+up[k]*panY+forward[k]*closer)
       const offset = Math.round((width-(viewWidth || width))/2)
       const values = sceneUniforms(data,orbit,width/height)
-      const params = new Float32Array([...values.slice(16,19),ground.floor,...values.slice(40,52),...light.direction,offset,...ground.soil])
+      // Both leaf slots use the same mask. Petals occupy a separate atlas tile.
+      const atlasUV=slot=>data.materialRecords.subarray(slot*48+44,slot*48+48)
+      const params = new Float32Array([...values.slice(16,19),ground.floor,...values.slice(40,52),
+        ...light.direction,offset,...ground.soil,...atlasUV(leafSlots[0]),...atlasUV(petalSlot)])
       device.queue.writeBuffer(uniform,0,params)
       model.draw(orbit,[0,0,0,0],width,height,'pbr',light,settings)
       const encoder = device.createCommandEncoder()
