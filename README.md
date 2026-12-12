@@ -6,7 +6,7 @@ Generate 31 tree species from a seed, adjust growth and wind, then export a stat
 
 ## Local preview
 
-Run `node serve-web.mjs` with Node.js 22.12+ and open [localhost](http://127.0.0.1:8738/). Run `node test-web.mjs` for tests.
+With Node.js 22.12+ installed, run `npm start` from the project root and open [localhost](http://127.0.0.1:8738/). Run `npm test` for tests.
 
 For local online editing, clone the [Nova Editor](https://github.com/Eric-Schecter/nova-editor) `gh-pages` branch into `web/nova-editor`. The Pages workflow includes it automatically.
 
