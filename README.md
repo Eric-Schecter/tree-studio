@@ -27,3 +27,11 @@ For local online editing, clone the [Nova Editor](https://github.com/Eric-Schect
 - [Nova Editor](https://github.com/Eric-Schecter/nova-editor) — optional GLB editor.
 - [Kloppenheim 06](https://polyhaven.com/a/kloppenheim_06) — environment lighting by Greg Zaal, Poly Haven (CC0).
 - [tree-gen](https://github.com/friggog/tree-gen) — algorithm inspiration.
+
+## Tree generation resources
+
+- [PyHelios parameter guide](https://plantsimulationlab.github.io/PyHelios/WeberPennTreeDoc.html) — see how branch lengths and angles shape the crown.
+- [Creation and Rendering of Realistic Trees](https://doi.org/10.1145/218380.218427) — Weber and Penn’s original SIGGRAPH 1995 paper. See Section 4 and the [illustrations hosted by Stanford](https://graphics.stanford.edu/courses/cs348c-95-fall/reader/creation/).
+- [Charlie Hewitt’s tree-gen dissertation](https://chewitt.me/Papers/CTH-Dissertation-2017.pdf#page=28) — Section 3.2 covers branches (p. 28) and leaves (p. 36).
+
+Compare [tree-gen’s crown shape function](https://github.com/friggog/tree-gen/blob/master/parametric/gen.py#L965) with Tree Studio’s simplified [branching rules](web/generator.js#L233-L289) and [species parameters](web/profiles.js).
